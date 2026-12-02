@@ -25,7 +25,7 @@ def sarif(findings: Sequence[Finding]) -> dict:
     ids = sorted(ALL_RULES)
     results = []
     for f in findings:
-        server, _, tool = f.tool.partition("/")
+        server, _, tool = f.tool.rpartition("/")  # tool names carry no slash; server names may
         results.append(
             {
                 "ruleId": f.rule_id,

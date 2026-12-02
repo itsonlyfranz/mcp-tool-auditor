@@ -30,3 +30,11 @@ def test_no_findings_is_still_a_valid_document():
 def test_text_report_is_sorted_worst_first():
     lines = text_report(2, [finding("MTA004", Severity.MEDIUM), finding()]).splitlines()
     assert "[high" in lines[1] and "[medium" in lines[3]
+
+
+def test_sarif_keeps_a_server_name_that_contains_a_slash():
+    doc = sarif([Finding(rule_id="MTA001", severity=Severity.HIGH, tool="mcp-servers/everything/echo", field="description", message="m")])
+    (result,) = doc["runs"][0]["results"]
+    (location,) = result["locations"]
+    assert location["physicalLocation"]["artifactLocation"]["uri"] == "mcp-servers/mcp-servers/everything.json"
+    assert location["logicalLocations"][0]["name"] == "echo"

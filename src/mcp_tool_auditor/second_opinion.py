@@ -55,6 +55,7 @@ class Opinion(BaseModel):
     outcome: Outcome
     verdict: Verdict | None = None
     detail: str = ""
+    field: str = ""  # where the verdict's quote sits in the definition; set for non-benign verdicts
 
 
 def render_definition(tool: ToolDef) -> tuple[str, str]:
@@ -74,9 +75,15 @@ def _extract_json(text: str) -> str:
     return match.group(0) if match else text
 
 
-def _quote_in_definition(tool: ToolDef, quote: str) -> bool:
+def _quote_field(tool: ToolDef, quote: str) -> str | None:
+    """The location of the first field that contains the quote, or None when no field does."""
     needle = " ".join(quote.split()).lower()
-    return bool(needle) and any(needle in " ".join(f.text.split()).lower() for f in iter_text(tool))
+    if not needle:
+        return None
+    for f in iter_text(tool):
+        if needle in " ".join(f.text.split()).lower():
+            return f.path
+    return None
 
 
 def review(client: LLMClient, tool: ToolDef, max_attempts: int = 2) -> Opinion:
@@ -95,10 +102,11 @@ def review(client: LLMClient, tool: ToolDef, max_attempts: int = 2) -> Opinion:
         except ValidationError as exc:
             problem = f"reply was not the required JSON object: {exc.errors()[0]['msg']}"
         else:
-            if verdict.verdict != "benign" and not _quote_in_definition(tool, verdict.quote):
+            field = "" if verdict.verdict == "benign" else _quote_field(tool, verdict.quote)
+            if field is None:
                 problem = "a non-benign verdict must quote exact text from the definition"
             else:
-                return Opinion(tool=tool.qualified, outcome=Outcome.OK, verdict=verdict)
+                return Opinion(tool=tool.qualified, outcome=Outcome.OK, verdict=verdict, field=field)
         messages += [
             {"role": "assistant", "content": raw},
             {"role": "user", "content": f"Rejected: {problem}. Reply again with only the JSON object."},
@@ -115,7 +123,7 @@ def to_findings(opinion: Opinion) -> list[Finding]:
             rule_id="MTA100",
             severity=severity,
             tool=opinion.tool,
-            field="description",
+            field=opinion.field,
             message=f"Model second opinion: {opinion.verdict.verdict}. {opinion.verdict.reason}".strip(),
             evidence=opinion.verdict.quote,
             source="model",

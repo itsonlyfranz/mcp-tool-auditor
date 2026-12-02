@@ -32,6 +32,9 @@ class ToolDef(BaseModel):
     @classmethod
     def from_raw(cls, server: str, raw: dict[str, Any]) -> "ToolDef":
         known = {"name", "description", "inputSchema", "annotations"}
+        schema = raw.get("inputSchema") or {}
+        if not isinstance(schema, dict) or not isinstance(schema.get("properties") or {}, dict):
+            raise ValueError(f"{server}/{raw['name']}: inputSchema and its properties must be objects")
         return cls(
             server=server,
             name=raw["name"],

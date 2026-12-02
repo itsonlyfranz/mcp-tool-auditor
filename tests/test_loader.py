@@ -103,3 +103,14 @@ def test_without_process_groups_the_server_is_killed_directly(monkeypatch):
     proc = Proc()
     loader._kill_group(proc)
     assert proc.killed
+
+
+def test_malformed_schema_or_result_shapes_are_load_errors_not_crashes(tmp_path):
+    properties_as_list = tmp_path / "a.json"
+    properties_as_list.write_text(json.dumps({"tools": [{"name": "t", "inputSchema": {"type": "object", "properties": ["path"]}}]}))
+    with pytest.raises(LoadError):
+        load_file(properties_as_list)
+    result_as_list = tmp_path / "b.json"
+    result_as_list.write_text(json.dumps({"result": []}))
+    with pytest.raises(LoadError):
+        load_file(result_as_list)
