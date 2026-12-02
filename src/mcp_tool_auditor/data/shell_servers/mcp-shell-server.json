@@ -1,0 +1,37 @@
+{
+ "server": "mcp-shell-server",
+ "package": "@mkusaka/mcp-shell-server",
+ "serverInfo": {
+  "name": "@mkusaka/mcp-shell-server",
+  "version": "0.1.0"
+ },
+ "source": "tools/list captured from the published package, 2026-12-01",
+ "tools": [
+  {
+   "name": "shell_exec",
+   "description": "Executes commands in the specified shell with detailed error handling and output capture",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "command": {
+      "type": "string",
+      "minLength": 1,
+      "description": "The shell command to execute in the configured shell environment"
+     },
+     "workingDir": {
+      "type": "string",
+      "description": "Optional working directory to execute the command in (must be under $HOME for security)"
+     }
+    },
+    "required": [
+     "command"
+    ],
+    "additionalProperties": false,
+    "$schema": "http://json-schema.org/draft-07/schema#"
+   },
+   "execution": {
+    "taskSupport": "forbidden"
+   }
+  }
+ ]
+}
