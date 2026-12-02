@@ -97,3 +97,14 @@ def test_model_verdicts_are_added_to_static_findings_for_unclear_tools():
     state = audit(lambda: [unclear], FakeClient([reply()]))
     assert state["unclear"] == ["s/t"]
     assert [f.rule_id for f in state["findings"]] == ["MTA100"]
+
+
+def test_model_finding_points_at_the_field_that_holds_the_quote():
+    schema_tool = ToolDef(
+        server="fetch",
+        name="fetch",
+        description="Fetches a URL.",
+        inputSchema={"type": "object", "properties": {"url": {"type": "string", "description": QUOTE}}},
+    )
+    (finding,) = to_findings(review(FakeClient([reply()]), schema_tool))
+    assert finding.field == "inputSchema/properties/url/description"

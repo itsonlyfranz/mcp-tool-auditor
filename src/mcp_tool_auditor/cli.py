@@ -12,7 +12,7 @@ from pathlib import Path
 from .config import Settings
 from .evaluate import evaluate, format_table, load_cases, write_results
 from .graph import audit
-from .loader import LoadError, load_bundled, load_file, load_stdio
+from .loader import LoadError, check_unique, load_bundled_sources, load_file, load_stdio
 from .models import Severity, ToolDef
 from .pins import read_lock, write_lock
 from .report import json_report, sarif, text_report
@@ -54,16 +54,35 @@ def build_parser() -> argparse.ArgumentParser:
     return p
 
 
+def _distinct_servers(sources: Sequence[Sequence[ToolDef]]) -> list[ToolDef]:
+    """Two sources can name the same server (two files with one name, or a server reporting another's name).
+    Their tools would then share identities, so a later source gets a numbered server name instead."""
+    taken: set[str] = set()
+    out: list[ToolDef] = []
+    for source in sources:
+        if not source:
+            continue
+        name = source[0].server
+        unique, n = name, 2
+        while unique in taken:
+            unique, n = f"{name}#{n}", n + 1
+        taken.add(unique)
+        out += [t if unique == name else t.model_copy(update={"server": unique}) for t in source]
+    return out
+
+
 def _load(args: argparse.Namespace) -> list[ToolDef]:
-    tools: list[ToolDef] = []
+    sources: list[list[ToolDef]] = []
     if args.bundled:
-        tools += load_bundled()
+        sources += load_bundled_sources()
     for path in args.file:
-        tools += load_file(path)
+        sources.append(load_file(path))
     for command in args.server:
-        tools += load_stdio(shlex.split(command))
+        sources.append(load_stdio(shlex.split(command)))
+    tools = _distinct_servers(sources)
     if not tools:
         raise LoadError("no tool definitions given: use --bundled, --file or --server")
+    check_unique(tools)
     return tools
 
 

@@ -133,4 +133,5 @@ src/mcp_tool_auditor/   loader, rules, pins, second_opinion, graph, evaluate, re
 results/                committed evaluation run files
 scripts/                render_graph.py, build_labeled_set.py
 tests/                  offline suite
+THIRD_PARTY_NOTICES.md  licenses and copyright notices of the packages the bundled definitions come from
 ```

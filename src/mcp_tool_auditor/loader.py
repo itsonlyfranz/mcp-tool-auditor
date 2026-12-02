@@ -26,15 +26,28 @@ def parse_tools(server: str, payload: object) -> list[ToolDef]:
     """Accept a `tools/list` result, a bare list, or this project's bundled file shape."""
     if isinstance(payload, dict):
         server = str(payload.get("server") or server)
-        payload = payload.get("tools", payload.get("result", {}).get("tools") if "result" in payload else None)
+        result = payload.get("result")
+        payload = payload.get("tools", result.get("tools") if isinstance(result, dict) else None)
     if not isinstance(payload, list):
         raise LoadError(f"{server}: no tools list found")
     tools = []
     for raw in payload:
         if not isinstance(raw, dict) or "name" not in raw:
             raise LoadError(f"{server}: a tool entry has no name")
-        tools.append(ToolDef.from_raw(server, raw))
+        try:
+            tools.append(ToolDef.from_raw(server, raw))
+        except ValueError as exc:
+            raise LoadError(str(exc)) from exc
     return tools
+
+
+def check_unique(tools: Sequence[ToolDef]) -> None:
+    """One server listing one tool name twice would make two definitions share an identity; refuse it instead of dropping one."""
+    seen: set[str] = set()
+    for tool in tools:
+        if tool.qualified in seen:
+            raise LoadError(f"{tool.server} lists the tool {tool.name} more than once")
+        seen.add(tool.qualified)
 
 
 def load_file(path: str | Path, server: str | None = None) -> list[ToolDef]:
@@ -46,11 +59,15 @@ def load_file(path: str | Path, server: str | None = None) -> list[ToolDef]:
     return parse_tools(server or path.stem, payload)
 
 
-def load_bundled() -> list[ToolDef]:
+def load_bundled_sources() -> list[list[ToolDef]]:
     files = sorted(BUNDLED_DIR.glob("*.json"))
     if not files:
         raise LoadError(f"no bundled servers found in {BUNDLED_DIR}")
-    return [t for f in files for t in load_file(f)]
+    return [load_file(f) for f in files]
+
+
+def load_bundled() -> list[ToolDef]:
+    return [t for source in load_bundled_sources() for t in source]
 
 
 def _kill_group(proc: subprocess.Popen) -> None:

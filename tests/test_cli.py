@@ -71,3 +71,25 @@ def test_evaluate_without_a_model_writes_a_static_run_file(tmp_path, capsys):
     assert main(["evaluate", "--out", str(tmp_path)]) == 0
     (run,) = tmp_path.glob("*-static.json")
     assert json.loads(run.read_text())["case_count"] == 99
+
+
+def test_two_sources_with_the_same_name_keep_every_tool(tmp_path, capsys):
+    tool = {"name": "echo", "description": "Echoes text."}
+    paths = []
+    for folder in ("a", "b"):
+        (tmp_path / folder).mkdir()
+        path = tmp_path / folder / "srv.json"
+        path.write_text(json.dumps({"tools": [tool]}))
+        paths.append(str(path))
+    lock = tmp_path / "mta.lock.json"
+    assert main(["pin", "--file", paths[0], "--file", paths[1], "--lock", str(lock)]) == 0
+    assert sorted(json.loads(lock.read_text())["tools"]) == ["srv#2/echo", "srv/echo"]
+
+
+def test_a_server_listing_one_tool_name_twice_is_a_clear_error(tmp_path, capsys):
+    tool = {"name": "echo", "description": "Echoes text."}
+    path = tmp_path / "dup.json"
+    path.write_text(json.dumps({"tools": [tool, tool]}))
+    assert main(["scan", "--file", str(path)]) == 2
+    err = capsys.readouterr().err
+    assert "echo" in err and "more than once" in err
